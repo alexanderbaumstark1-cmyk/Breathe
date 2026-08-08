@@ -253,6 +253,44 @@ def read_candles_csv(path: str):
     return out
 
 
+def load_hourly_from_csv(symbol: str, directory: str):
+    """Stundenkerzen aus einer zuvor exportierten CSV lesen (Offline-Betrieb)."""
+    path = os.path.join(directory, f"{symbol}_1h.csv")
+    if not os.path.exists(path):
+        raise DataUnavailable(f"CSV nicht gefunden: {path}")
+    candles = read_candles_csv(path)
+    if not candles:
+        raise DataUnavailable(f"CSV ist leer: {path}")
+    return candles
+
+
+def daily_from_hourly(hourly):
+    """Tageskerzen aus Stundenkerzen aggregieren (UTC-Tage, wie bei Binance).
+
+    Bei luckenloser Stundenreihe ergibt das exakt dieselben OHLC-Werte wie der
+    direkte Abruf von interval=1d.
+    """
+    buckets: dict[int, list] = {}
+    counts: dict[int, int] = {}
+    for open_time, o, h, l, c in hourly:  # aufsteigend sortiert
+        day = open_time - (open_time % MS_DAY)
+        if day not in buckets:
+            buckets[day] = [day, o, h, l, c]
+        else:
+            bucket = buckets[day]
+            bucket[2] = max(bucket[2], h)
+            bucket[3] = min(bucket[3], l)
+            bucket[4] = c
+        counts[day] = counts.get(day, 0) + 1
+
+    days = sorted(buckets)
+    partial = [d for d in days[:-1] if counts[d] != 24]
+    if partial:
+        print(f"    ! {len(partial)} unvollstaendige(r) Tag(e) beim Aggregieren, "
+              f"z.B. {day_key(partial[0])} mit {counts[partial[0]]} Stunden")
+    return [tuple(buckets[d]) for d in days]
+
+
 def report_gaps(candles, interval: str, label: str) -> None:
     """Fehlende Kerzen ausdruecklich melden."""
     step = STEP_MS[interval]
@@ -593,13 +631,29 @@ def print_trade_list(trades) -> None:
 # --------------------------------------------------------------------------
 
 
-def prepare(symbol: str, start: str, end: str, cache_dir: str | None):
+def prepare(symbol: str, start: str, end: str, cache_dir: str | None,
+            csv_dir: str | None = None):
     start_ms, end_ms = to_ms(start), to_ms(end)
     hourly_start = start_ms - HOURLY_WARMUP_BARS * MS_HOUR
     daily_start = start_ms - DAILY_WARMUP_DAYS * MS_DAY
 
-    hourly = fetch_candles(symbol, "1h", hourly_start, end_ms, cache_dir)
-    daily = fetch_candles(symbol, "1d", daily_start, end_ms, cache_dir)
+    if csv_dir:
+        # Offline: alles aus der Stunden-CSV, Tageskerzen daraus aggregiert.
+        full = load_hourly_from_csv(symbol, csv_dir)
+        if full[0][0] > daily_start:
+            raise DataUnavailable(
+                f"CSV {symbol} beginnt {iso(full[0][0])}, fuer die Tages-EMA(200) "
+                f"werden Daten ab {iso(daily_start)} gebraucht."
+            )
+        if full[-1][0] < end_ms:
+            raise DataUnavailable(
+                f"CSV {symbol} endet {iso(full[-1][0])}, benoetigt bis {iso(end_ms)}."
+            )
+        hourly = [c for c in full if hourly_start <= c[0] <= end_ms]
+        daily = [c for c in daily_from_hourly(full) if daily_start <= c[0] <= end_ms]
+    else:
+        hourly = fetch_candles(symbol, "1h", hourly_start, end_ms, cache_dir)
+        daily = fetch_candles(symbol, "1d", daily_start, end_ms, cache_dir)
 
     expected_hours = (end_ms - hourly_start) // MS_HOUR + 1
     if len(hourly) < expected_hours:
@@ -617,12 +671,12 @@ def prepare(symbol: str, start: str, end: str, cache_dir: str | None):
     return hourly, atr, upper, lower, ema_hourly, start_ms, end_ms
 
 
-def run_all(cache_dir: str | None) -> None:
+def run_all(cache_dir: str | None, csv_dir: str | None = None) -> None:
     for symbol, start, end, direction in RUNS:
         print("=" * 78)
         print(f"{symbol}  {start} bis {end}  Richtung: {direction}")
         print("=" * 78)
-        data = prepare(symbol, start, end, cache_dir)
+        data = prepare(symbol, start, end, cache_dir, csv_dir)
 
         print("\nVergleich A - Stop-Faktoren (Ziel jeweils fest 2R)")
         print(HEADER)
@@ -659,10 +713,16 @@ def main() -> int:
     parser.add_argument("--outdir", default=".", help="Zielordner der CSV-Dateien")
     parser.add_argument("--cache-dir", default="./.candle_cache",
                         help="Cache-Ordner ('' schaltet den Cache ab)")
+    parser.add_argument("--from-csv", metavar="ORDNER",
+                        help="offline rechnen: Stundenkerzen aus <SYMBOL>_1h.csv lesen, "
+                             "Tageskerzen daraus aggregieren, kein Netzzugriff")
     args = parser.parse_args()
     cache_dir = args.cache_dir or None
 
     try:
+        if args.from_csv:
+            run_all(None, args.from_csv)
+            return 0
         if not args.no_csv:
             export_hourly_csv(args.outdir, cache_dir)
         if not args.csv_only:
