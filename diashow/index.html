@@ -135,9 +135,12 @@ label.field input:focus,label.field select:focus{outline:none;border-color:var(-
 .pslide .half,.pslide .solo{position:absolute;top:0;bottom:0;overflow:hidden;background:#080706}
 .pslide .solo{left:0;right:0}
 .pslide .half.l{left:0;right:50.05%} .pslide .half.r{left:50.05%;right:0}
-.pslide .frame{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden}
-.pslide img,.pslide video{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
-.pslide.cover img{object-fit:cover}
+.pslide .frame{position:absolute;inset:0;overflow:hidden}
+/* Absolut positioniert statt Grid: nur so ist die Höhe des Rahmens für das Bild
+   eindeutig — sonst zieht der Browser sich die Höhe aus dem Seitenverhältnis
+   und Hochformat-Fotos laufen unten aus dem Bild. */
+.pslide img,.pslide video{position:absolute;inset:0;display:block;
+  width:100%;height:100%;object-fit:contain}
 .pslide .blurbg{position:absolute;inset:-6%;background-size:cover;background-position:center;
   filter:blur(38px) brightness(.42) saturate(.75);transform:scale(1.1)}
 .kb{animation:kenburns var(--kb,9s) ease-out forwards}
