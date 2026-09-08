@@ -1,0 +1,1605 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hochzeits-Diashow</title>
+<style>
+:root{
+  --bg:#12100f; --panel:#1b1917; --panel2:#232019; --line:#332e28;
+  --text:#f2ece3; --muted:#a89e91; --gold:#d4af6a; --gold-dim:#8a6d3b;
+  --bride:#d9a3b0; --groom:#8fb2c9; --danger:#c96a5c;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.5}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3{margin:0;font-weight:600}
+a{color:var(--gold)}
+
+/* ---------- Grundgerüst ---------- */
+#app{display:flex;flex-direction:column;min-height:100vh}
+header.top{
+  display:flex;align-items:center;gap:18px;padding:14px 22px;
+  border-bottom:1px solid var(--line);background:linear-gradient(180deg,#1d1a17,#161311);
+  position:sticky;top:0;z-index:40;flex-wrap:wrap
+}
+.brand{display:flex;align-items:baseline;gap:10px;margin-right:auto}
+.brand .mark{font-family:var(--serif);font-size:21px;letter-spacing:.04em}
+.brand .sub{color:var(--muted);font-size:12px}
+nav.tabs{display:flex;gap:4px;background:#151312;border:1px solid var(--line);border-radius:10px;padding:4px}
+nav.tabs button{background:none;border:0;padding:7px 14px;border-radius:7px;color:var(--muted);font-size:13px}
+nav.tabs button:hover{color:var(--text)}
+nav.tabs button.active{background:var(--panel2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 14px;color:var(--text);font-size:13px;transition:.15s}
+.btn:hover{border-color:#4a423a;background:#2a2621}
+.btn.primary{background:linear-gradient(180deg,#d9b87a,#c39c53);border-color:#a8813c;color:#231a0c;font-weight:600}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.ghost{background:none}
+.btn.small{padding:5px 9px;font-size:12px;border-radius:7px}
+.btn.danger:hover{border-color:var(--danger);color:#f0b4ab}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+main{flex:1;padding:22px;max-width:1400px;width:100%;margin:0 auto}
+.view{display:none}
+.view.active{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:18px}
+.card > h2{font-family:var(--serif);font-size:19px;margin-bottom:4px}
+.card .hint{color:var(--muted);font-size:12.5px;margin-bottom:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.spacer{flex:1}
+label.field{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
+label.field input,label.field select,label.field textarea{
+  background:#131110;border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--text);min-width:120px}
+label.field input:focus,label.field select:focus{outline:none;border-color:var(--gold-dim)}
+.grid-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.pill{display:inline-flex;align-items:center;gap:6px;background:#151312;border:1px solid var(--line);
+  border-radius:999px;padding:3px 10px;font-size:11.5px;color:var(--muted)}
+.pill.bride{color:var(--bride);border-color:#4a3138}
+.pill.groom{color:var(--groom);border-color:#2f424e}
+.empty{color:var(--muted);text-align:center;padding:40px 20px;font-size:13.5px}
+
+/* ---------- Dropzone ---------- */
+#dropzone{
+  border:2px dashed #3a342c;border-radius:16px;padding:34px 20px;text-align:center;
+  background:#161412;transition:.15s}
+#dropzone.hot{border-color:var(--gold);background:#1e1a14}
+#dropzone .big{font-family:var(--serif);font-size:20px;margin-bottom:6px}
+#dropzone .sm{color:var(--muted);font-size:12.5px;margin-bottom:16px}
+
+/* ---------- Medien-Raster ---------- */
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px;
+  padding:10px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:11px}
+.toolbar .sep{width:1px;height:22px;background:var(--line)}
+.mediagrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tile{position:relative;background:#0d0c0b;border:1px solid var(--line);border-radius:11px;overflow:hidden;
+  aspect-ratio:1/1;cursor:pointer}
+.tile img,.tile video{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .35s}
+.tile img.ready,.tile video.ready{opacity:1}
+.tile.sel{outline:2px solid var(--gold);outline-offset:-2px}
+.tile .meta{position:absolute;left:0;right:0;bottom:0;padding:20px 8px 7px;
+  background:linear-gradient(180deg,transparent,rgba(0,0,0,.88));font-size:10.5px;line-height:1.35}
+.tile .meta .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e7e0d5}
+.tile .meta .ch{color:var(--muted)}
+.tile .badge{position:absolute;top:7px;left:7px;font-size:10px;padding:2px 7px;border-radius:999px;
+  background:rgba(0,0,0,.6);backdrop-filter:blur(4px)}
+.tile .badge.bride{color:var(--bride)} .tile .badge.groom{color:var(--groom)}
+.tile .kind{position:absolute;top:7px;right:7px;font-size:11px;background:rgba(0,0,0,.6);
+  border-radius:999px;padding:2px 7px}
+.tile .warn{position:absolute;inset:auto 0 0 0;background:#5a2f28;color:#ffd9d2;font-size:10px;padding:3px 6px}
+
+/* ---------- Ablauf / Storyboard ---------- */
+.chapter{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:14px;overflow:hidden}
+.chapter > .head{display:flex;align-items:center;gap:12px;padding:12px 16px;background:#1f1c19;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.chapter > .head .idx{width:24px;height:24px;border-radius:50%;border:1px solid var(--gold-dim);color:var(--gold);
+  display:grid;place-items:center;font-size:11px;flex:none}
+.chapter > .head .ttl{font-family:var(--serif);font-size:17px}
+.chapter > .head .cnt{color:var(--muted);font-size:12px}
+.chapter.collapsed .slides{display:none}
+.slides{display:flex;flex-wrap:wrap;gap:10px;padding:14px 16px;min-height:66px}
+.slide{width:184px;background:#141210;border:1px solid var(--line);border-radius:10px;overflow:hidden;
+  cursor:grab;position:relative;transition:.12s}
+.slide:hover{border-color:#50473d}
+.slide.dragging{opacity:.35}
+.slide.dropbefore{box-shadow:-3px 0 0 var(--gold)}
+.slide .thumbs{display:flex;height:104px;background:#0b0a09;gap:2px}
+.slide .thumbs > div{flex:1;position:relative;overflow:hidden;display:grid;place-items:center}
+.slide .thumbs img,.slide .thumbs video{width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s}
+.slide .thumbs img.ready,.slide .thumbs video.ready{opacity:1}
+.slide .thumbs .none{color:#4b443c;font-size:22px}
+.slide .info{padding:7px 9px;font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.slide .info .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slide .acts{position:absolute;top:6px;right:6px;display:flex;gap:4px;opacity:0;transition:.15s}
+.slide:hover .acts{opacity:1}
+.slide .acts button{width:24px;height:24px;border-radius:6px;border:1px solid #453d34;background:rgba(12,11,10,.85);
+  font-size:12px;display:grid;place-items:center;padding:0}
+.slide.type-title{width:184px}
+.slide.type-title .thumbs{background:linear-gradient(135deg,#221d16,#171412);display:grid;place-items:center;
+  font-family:var(--serif);color:var(--gold);font-size:14px;text-align:center;padding:8px}
+
+/* ---------- Modal ---------- */
+#modal{position:fixed;inset:0;background:rgba(5,4,4,.72);display:none;place-items:center;z-index:80;padding:20px}
+#modal.on{display:grid}
+#modal .box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;
+  width:min(520px,100%);max-height:85vh;overflow:auto}
+#modal h3{font-family:var(--serif);font-size:19px;margin-bottom:14px}
+
+/* ---------- Player ---------- */
+#player{position:fixed;inset:0;background:#080706;display:none;z-index:100;overflow:hidden}
+#player.on{display:block}
+#stage{position:absolute;inset:0}
+.pslide{position:absolute;inset:0;opacity:0;transition:opacity var(--fade,1100ms) ease}
+.pslide.in{opacity:1}
+.pslide .half,.pslide .solo{position:absolute;top:0;bottom:0;overflow:hidden;background:#080706}
+.pslide .solo{left:0;right:0}
+.pslide .half.l{left:0;right:50.05%} .pslide .half.r{left:50.05%;right:0}
+.pslide .frame{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden}
+.pslide img,.pslide video{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+.pslide.cover img{object-fit:cover}
+.pslide .blurbg{position:absolute;inset:-6%;background-size:cover;background-position:center;
+  filter:blur(38px) brightness(.42) saturate(.75);transform:scale(1.1)}
+.kb{animation:kenburns var(--kb,9s) ease-out forwards}
+@keyframes kenburns{from{transform:scale(1.005) translate3d(0,0,0)}to{transform:scale(var(--kbs,1.12)) translate3d(var(--kbx,0),var(--kby,0),0)}}
+.pslide .divider{position:absolute;top:6vh;bottom:6vh;left:50%;width:1px;transform:translateX(-.5px);
+  background:linear-gradient(180deg,transparent,rgba(212,175,106,.55),transparent);z-index:3}
+.pslide .nametag{position:absolute;bottom:4.4vh;z-index:4;font-family:var(--serif);letter-spacing:.16em;
+  text-transform:uppercase;font-size:clamp(11px,1.35vh,17px);color:#efe4d2;text-shadow:0 2px 14px rgba(0,0,0,.9)}
+.pslide .nametag.l{left:0;width:50%;text-align:center} .pslide .nametag.r{right:0;width:50%;text-align:center}
+.pslide .caption{position:absolute;left:0;right:0;bottom:3vh;z-index:5;text-align:center;
+  font-family:var(--serif);font-size:clamp(15px,2.5vh,30px);color:#f4ece0;text-shadow:0 3px 22px rgba(0,0,0,.95);padding:0 8vw}
+.pslide .vign{position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.55) 100%)}
+.pslide.enter-l .half.l,.pslide.enter-l .solo{animation:slideL 1.5s cubic-bezier(.16,.8,.24,1) both}
+.pslide.enter-l .half.r{animation:slideR 1.5s cubic-bezier(.16,.8,.24,1) both}
+@keyframes slideL{from{transform:translateX(-3.5%);opacity:0}to{transform:none;opacity:1}}
+@keyframes slideR{from{transform:translateX(3.5%);opacity:0}to{transform:none;opacity:1}}
+
+/* Titelkarte */
+.pslide.card{display:grid;place-items:center;text-align:center;
+  background:radial-gradient(ellipse at center,#1d1812 0%,#0a0908 72%)}
+.pslide.card .inner{opacity:0;animation:fadeUp 1.6s .25s ease both;padding:0 8vw}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.pslide.card .over{font-size:clamp(10px,1.5vh,15px);letter-spacing:.42em;text-transform:uppercase;color:var(--gold);margin-bottom:2.4vh}
+.pslide.card h1{font-family:var(--serif);font-weight:400;font-size:clamp(30px,9vh,104px);line-height:1.08;color:#f6efe3}
+.pslide.card .rule{width:min(240px,34vw);height:1px;margin:3.2vh auto;
+  background:linear-gradient(90deg,transparent,rgba(212,175,106,.85),transparent)}
+.pslide.card .sub{font-family:var(--serif);font-size:clamp(14px,2.7vh,30px);color:#cfc3b1;font-style:italic}
+
+/* Steuerung */
+#ui{position:absolute;inset:0;z-index:20;opacity:0;transition:opacity .3s;pointer-events:none}
+#ui.show{opacity:1;pointer-events:auto}
+#ui .bar{position:absolute;left:0;right:0;bottom:0;padding:16px 20px 14px;
+  background:linear-gradient(180deg,transparent,rgba(0,0,0,.82));display:flex;align-items:center;gap:12px}
+#ui .bar button{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);border-radius:9px;
+  width:38px;height:34px;flex:none;white-space:nowrap;display:grid;place-items:center;font-size:14px;color:#fff;padding:0}
+#ui .bar button:hover{background:rgba(255,255,255,.2)}
+#ui .bar button.w{width:auto;padding:0 12px;font-size:12px}
+#ui .info{color:#e9e1d5;font-size:12px;margin-left:6px}
+#ui .info b{font-family:var(--serif);font-weight:400;font-size:14px;letter-spacing:.05em}
+#progress{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.13);z-index:22}
+#progress > i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),#f0dcae)}
+#chapmark{position:absolute;top:22px;left:26px;z-index:21;font-family:var(--serif);letter-spacing:.2em;
+  text-transform:uppercase;font-size:12px;color:rgba(240,232,220,.62);opacity:0;transition:opacity .5s}
+#ui.show ~ #chapmark, #chapmark.show{opacity:1}
+#toast{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:30;
+  background:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:14px 22px;
+  font-family:var(--serif);font-size:18px;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.show{opacity:1}
+.hidecursor{cursor:none}
+@media (max-width:760px){
+  main{padding:14px}
+  .brand .sub{display:none}
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <span class="mark">Hochzeits&#8209;Diashow</span>
+      <span class="sub" id="brandSub">Braut &amp; Bräutigam</span>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-view="media" class="active">Medien</button>
+      <button data-view="story">Ablauf</button>
+      <button data-view="settings">Einstellungen</button>
+    </nav>
+    <button class="btn" id="btnSave">Projekt sichern</button>
+    <button class="btn primary" id="btnPlay">▶ Präsentation starten</button>
+  </header>
+
+  <main>
+    <!-- ============ MEDIEN ============ -->
+    <section class="view active" id="view-media">
+      <div class="card">
+        <h2>Fotos &amp; Videos laden</h2>
+        <p class="hint">
+          Nichts wird hochgeladen — die Dateien werden ausschließlich lokal in deinem Browser gelesen.
+          Am besten legst du vorab einen Ordner mit Unterordnern an (z.&nbsp;B. <code>Kindheit/Braut</code>,
+          <code>Kindheit/Bräutigam</code>, <code>JGA</code>, <code>Videobotschaften</code>) — dann werden
+          Kapitel und Seite automatisch erkannt.
+        </p>
+        <div id="dropzone">
+          <div class="big">Ordner oder Dateien hierher ziehen</div>
+          <div class="sm">JPG · PNG · WEBP · MP4 · MOV · WEBM · MP3 (für Hintergrundmusik)</div>
+          <div class="row" style="justify-content:center">
+            <button class="btn primary" id="btnPickDir">Ordner auswählen</button>
+            <button class="btn" id="btnPickFiles">Einzelne Dateien</button>
+            <button class="btn ghost" id="btnRelink" style="display:none">Ordner erneut verbinden</button>
+          </div>
+        </div>
+        <input type="file" id="fileInput" multiple accept="image/*,video/*,audio/*" hidden>
+        <input type="file" id="dirInput" webkitdirectory directory multiple hidden>
+      </div>
+
+      <div class="toolbar" id="mediaToolbar" style="display:none">
+        <span id="mediaCount" class="pill"></span>
+        <select id="filterChapter" class="btn small"></select>
+        <select id="filterSide" class="btn small">
+          <option value="">Alle Seiten</option>
+          <option value="bride">Nur Braut</option>
+          <option value="groom">Nur Bräutigam</option>
+          <option value="both">Ohne Zuordnung</option>
+        </select>
+        <select id="filterKind" class="btn small">
+          <option value="">Fotos &amp; Videos</option>
+          <option value="image">Nur Fotos</option>
+          <option value="video">Nur Videos</option>
+          <option value="audio">Nur Musik</option>
+        </select>
+        <div class="sep"></div>
+        <button class="btn small" id="btnSelAll">Alle auswählen</button>
+        <button class="btn small" id="btnSelNone">Auswahl aufheben</button>
+        <span id="selCount" class="pill" style="display:none"></span>
+        <div class="sep"></div>
+        <span style="color:var(--muted);font-size:12px">Auswahl →</span>
+        <select id="assignSide" class="btn small">
+          <option value="">Seite zuweisen…</option>
+          <option value="bride">Braut</option>
+          <option value="groom">Bräutigam</option>
+          <option value="both">Beide / neutral</option>
+        </select>
+        <select id="assignChapter" class="btn small"></select>
+        <button class="btn small danger" id="btnRemoveSel">Entfernen</button>
+        <div class="spacer"></div>
+        <button class="btn small" id="btnRebuild">Ablauf neu aufbauen</button>
+      </div>
+      <div class="mediagrid" id="mediaGrid"></div>
+      <div class="empty" id="mediaEmpty">Noch keine Medien geladen.</div>
+    </section>
+
+    <!-- ============ ABLAUF ============ -->
+    <section class="view" id="view-story">
+      <div class="toolbar">
+        <span style="color:var(--muted);font-size:12px">Reihenfolge per Drag&nbsp;&amp;&nbsp;Drop — auch zwischen Kapiteln.</span>
+        <div class="spacer"></div>
+        <button class="btn small" id="btnAddChapter">+ Kapitel</button>
+        <button class="btn small" id="btnCollapseAll">Alle einklappen</button>
+        <button class="btn small" id="btnRebuild2">Ablauf neu aufbauen</button>
+      </div>
+      <div id="storyList"></div>
+      <div class="empty" id="storyEmpty">Noch kein Ablauf — lade zuerst Medien im Reiter „Medien“.</div>
+    </section>
+
+    <!-- ============ EINSTELLUNGEN ============ -->
+    <section class="view" id="view-settings">
+      <div class="card">
+        <h2>Das Paar</h2>
+        <p class="hint">Namen erscheinen auf der Titelkarte und als Beschriftung unter den Gegenüberstellungen.</p>
+        <div class="grid-fields">
+          <label class="field">Braut<input id="setBride" placeholder="z. B. Anna"></label>
+          <label class="field">Bräutigam<input id="setGroom" placeholder="z. B. Michael"></label>
+          <label class="field">Untertitel der Titelkarte<input id="setDate" placeholder="z. B. 12. Juli 2026"></label>
+          <label class="field">Überzeile<input id="setOverline" placeholder="z. B. Wir heiraten"></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Timing</h2>
+        <div class="grid-fields">
+          <label class="field">Foto-Dauer (Sek.)<input type="number" id="setPhotoDur" min="1" max="60" step="0.5"></label>
+          <label class="field">Gegenüberstellung (Sek.)<input type="number" id="setSplitDur" min="1" max="60" step="0.5"></label>
+          <label class="field">Titelkarte (Sek.)<input type="number" id="setCardDur" min="1" max="30" step="0.5"></label>
+          <label class="field">Video max. (Sek., 0 = ganz)<input type="number" id="setVideoMax" min="0" max="600" step="5"></label>
+          <label class="field">Überblendung (ms)<input type="number" id="setFade" min="0" max="4000" step="100"></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Optik &amp; Ton</h2>
+        <div class="grid-fields">
+          <label class="field">Ken-Burns (langsamer Zoom)
+            <select id="setKenBurns"><option value="1">an</option><option value="0">aus</option></select></label>
+          <label class="field">Kapitel-Titelkarten
+            <select id="setCards"><option value="1">an</option><option value="0">aus</option></select></label>
+          <label class="field">Bildformat
+            <select id="setFit"><option value="contain">Ganzes Bild (Ränder unscharf gefüllt)</option>
+            <option value="cover">Bildschirm füllen (Anschnitt)</option></select></label>
+          <label class="field">Musiklautstärke
+            <input type="range" id="setMusicVol" min="0" max="100" step="5"></label>
+          <label class="field">Ton bei Videos
+            <select id="setVideoAudio"><option value="1">Videoton an (Musik leiser)</option>
+            <option value="0">stumm</option></select></label>
+          <label class="field">Am Ende
+            <select id="setLoop"><option value="0">Abschlusskarte zeigen</option><option value="1">von vorn beginnen</option></select></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Projekt</h2>
+        <p class="hint">
+          Gesichert werden nur Reihenfolge, Kapitel und Beschriftungen — nie die Bilder selbst.
+          Deshalb: beim nächsten Öffnen einfach denselben Ordner erneut wählen, alles ist wieder an Ort und Stelle.
+        </p>
+        <div class="row">
+          <button class="btn" id="btnExport">Projekt exportieren (.json)</button>
+          <button class="btn" id="btnImport">Projekt importieren</button>
+          <div class="spacer"></div>
+          <button class="btn danger" id="btnReset">Alles zurücksetzen</button>
+        </div>
+        <input type="file" id="projInput" accept="application/json,.json" hidden>
+      </div>
+
+      <div class="card">
+        <h2>Tastatur während der Präsentation</h2>
+        <p class="hint" style="margin:0">
+          <b>Leertaste</b> Pause/Weiter · <b>→ / ←</b> nächstes/vorheriges Bild ·
+          <b>↑ / ↓</b> nächstes/vorheriges Kapitel · <b>F</b> Vollbild ·
+          <b>M</b> Musik stumm · <b>Esc</b> beenden
+        </p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ PLAYER ============ -->
+<div id="player">
+  <div id="stage"></div>
+  <div id="chapmark"></div>
+  <div id="ui">
+    <div class="bar">
+      <button id="pPrev" title="Zurück (←)">◀</button>
+      <button id="pPlay" title="Pause (Leertaste)">❚❚</button>
+      <button id="pNext" title="Weiter (→)">▶</button>
+      <button id="pMute" class="w" title="Musik stumm (M)">♪ an</button>
+      <div class="info"><b id="pChapter"></b> <span id="pPos"></span></div>
+      <div class="spacer"></div>
+      <button id="pFull" class="w" title="Vollbild (F)">⛶ Vollbild</button>
+      <button id="pExit" class="w" title="Beenden (Esc)">Beenden</button>
+    </div>
+  </div>
+  <div id="progress"><i></i></div>
+  <div id="toast"></div>
+</div>
+
+<div id="modal"><div class="box" id="modalBox"></div></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   Hochzeits-Diashow — eine Datei, kein Server, keine Uploads.
+   Alle Medien bleiben auf dem Rechner; gespeichert wird nur der Ablauf.
+   ===================================================================== */
+
+const $  = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+  ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+const natCmp = (a, b) => collator.compare(a, b);
+
+const EXT = {
+  image: ['jpg','jpeg','png','webp','gif','avif','bmp','heic','heif'],
+  video: ['mp4','mov','m4v','webm','ogv','avi','mkv'],
+  audio: ['mp3','m4a','aac','wav','ogg','oga','flac']
+};
+const TRICKY = ['heic','heif','avi','mkv'];          // Browser zeigen das oft nicht an
+const extOf  = n => (n.split('.').pop() || '').toLowerCase();
+const kindOf = n => { const e = extOf(n);
+  return EXT.image.includes(e) ? 'image' : EXT.video.includes(e) ? 'video'
+       : EXT.audio.includes(e) ? 'audio' : null; };
+
+/* ---------------------------------------------------------------------
+   Standard-Kapitel: die Dramaturgie der Show.
+   `keywords` steuern die automatische Zuordnung anhand der Ordnernamen.
+   `mode`: split = Braut links / Bräutigam rechts, solo = ein Bild pro Slide
+   ------------------------------------------------------------------- */
+const DEFAULT_CHAPTERS = () => ([
+  { id:'kindheit',   title:'Kindheit',            subtitle:'Wo alles begann',                  mode:'split',
+    keywords:['kindheit','kinder','kind','baby','kleinkind','childhood','kids','frueh'] },
+  { id:'jugend',     title:'Jugend',              subtitle:'Zwei, die sich noch nicht kannten', mode:'split',
+    keywords:['jugend','teenager','teen','schulzeit','schule','youth','pubertaet','konfirmation'] },
+  { id:'erwachsen',  title:'Erwachsen werden',    subtitle:'Eigene Wege',                       mode:'split',
+    keywords:['erwachsen','studium','ausbildung','berufsstart','beruf','zwanziger','adult'] },
+  { id:'kennen',     title:'Wie sie sich fanden', subtitle:'Der Anfang von uns',                mode:'solo',
+    keywords:['kennenlernen','kennengelernt','kennen','erstes','erste','begegnung','anfang','beginn','together'] },
+  { id:'gemeinsam',  title:'Gemeinsame Jahre',    subtitle:'Reisen, Alltag, Abenteuer',         mode:'solo',
+    keywords:['gemeinsam','zusammen','urlaub','reisen','reise','verlobung','antrag','paar','couple','wir'] },
+  { id:'jga',        title:'Junggesellenabschied',subtitle:'Der letzte Streich',                mode:'split',
+    keywords:['junggesellenabschied','junggesellinnenabschied','junggesellen','bachelorette','bachelor','polterabend','jga'] },
+  { id:'botschaft',  title:'Grußbotschaften',     subtitle:'Ein paar Worte für euch',           mode:'solo',
+    keywords:['videobotschaft','grussbotschaft','botschaft','glueckwunsch','wuensche','gruesse','message','gruss'] },
+  { id:'heute',      title:'Heute',               subtitle:'Und von hier an gemeinsam',         mode:'solo',
+    keywords:['heute','finale','standesamt','trauung','jetzt','ende'] }
+]);
+
+const DEFAULT_SETTINGS = () => ({
+  bride:'Braut', groom:'Bräutigam', dateLine:'', overline:'Wir heiraten',
+  photoDur:6, splitDur:7.5, cardDur:4.5, videoMax:0, fade:1100,
+  kenBurns:1, cards:1, fit:'contain', musicVol:35, videoAudio:1, loop:0
+});
+
+/* Zustand -------------------------------------------------------------- */
+let S = {
+  settings: DEFAULT_SETTINGS(),
+  chapters: DEFAULT_CHAPTERS(),
+  slides: [],            // {id, chapterId, type:'split'|'solo'|'video'|'card', left, right, media, caption, dur}
+  meta: {}               // pfad -> {side, chapterId, caption} (überlebt Neuladen des Ordners)
+};
+const MEDIA = new Map();  // pfad -> {path,name,kind,file,url,side,chapterId,tricky}
+let dirHandle = null;
+
+/* ---------------------------------------------------------------------
+   Persistenz: localStorage für den Ablauf, IndexedDB für den Ordner-Handle
+   ------------------------------------------------------------------- */
+const LS_KEY = 'hochzeit-diashow-v1';
+
+function saveProject(silent) {
+  syncMetaFromMedia();
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      v: 1, settings: S.settings, chapters: S.chapters, slides: S.slides, meta: S.meta
+    }));
+    if (!silent) flash('Projekt gesichert');
+  } catch (e) { if (!silent) flash('Speichern fehlgeschlagen: ' + e.message); }
+}
+function loadProject() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return false;
+    applyProject(JSON.parse(raw));
+    return true;
+  } catch (e) { return false; }
+}
+function applyProject(p) {
+  if (!p || typeof p !== 'object') return;
+  S.settings = Object.assign(DEFAULT_SETTINGS(), p.settings || {});
+  S.chapters = Array.isArray(p.chapters) && p.chapters.length ? p.chapters : DEFAULT_CHAPTERS();
+  S.slides   = Array.isArray(p.slides) ? p.slides : [];
+  S.meta     = p.meta && typeof p.meta === 'object' ? p.meta : {};
+}
+function syncMetaFromMedia() {
+  MEDIA.forEach(m => { S.meta[m.path] = { side: m.side, chapterId: m.chapterId, caption: m.caption || '' }; });
+}
+
+/* IndexedDB — hier liegt nur der Verweis auf den gewählten Ordner. */
+function withStore(mode, fn) {
+  return new Promise((res, rej) => {
+    const rq = indexedDB.open('hochzeit-diashow', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+    rq.onerror = () => rej(rq.error);
+    rq.onsuccess = () => {
+      const db = rq.result;
+      let req;
+      try { req = fn(db.transaction('kv', mode).objectStore('kv')); }
+      catch (e) { db.close(); rej(e); return; }
+      req.transaction.oncomplete = () => { db.close(); res(req.result); };
+      req.transaction.onerror = () => { db.close(); rej(req.transaction.error); };
+    };
+  });
+}
+const idbSet = (k, v) => withStore('readwrite', st => st.put(v, k)).catch(() => {});
+const idbGet = k => withStore('readonly', st => st.get(k)).catch(() => null);
+
+/* ---------------------------------------------------------------------
+   Automatische Zuordnung anhand des Dateipfads
+   ------------------------------------------------------------------- */
+const norm = s => s.toLowerCase()
+  .replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss')
+  .replace(/[^a-z0-9]+/g,' ');
+
+const SIDE_WORDS = {
+  bride: ['braut','bride','sie','ihr','frau','she','her'],
+  groom: ['braeutigam','brautigam','groom','er','ihn','mann','he','him']
+};
+/* Ein Pfad wird von innen nach außen gelesen: der tiefste Ordner ist der
+   aussagekräftigste. So überstimmt ein Wurzelordner „Hochzeit 2026“ nicht
+   das Kapitel, das im Unterordner steht. Der Dateiname zählt zuletzt —
+   für alle, die alles flach in einen Ordner legen. */
+function segments(path) {
+  const parts = path.split('/').filter(Boolean);
+  const file = parts.pop() || '';
+  return { dirs: parts, file: file.replace(/\.[^.]+$/, '') };
+}
+function matchSide(seg) {
+  const t = ' ' + norm(seg) + ' ';
+  for (const side of ['bride', 'groom'])
+    if (SIDE_WORDS[side].some(w => t.includes(' ' + norm(w) + ' '))) return side;
+  return null;
+}
+function guessSide(path) {
+  const { dirs, file } = segments(path);
+  for (let i = dirs.length - 1; i >= 0; i--) { const s = matchSide(dirs[i]); if (s) return s; }
+  return matchSide(file) || 'both';
+}
+function matchChapter(seg) {
+  const t = ' ' + norm(seg) + ' ';
+  let best = null, bestLen = 0;
+  for (const ch of S.chapters) {
+    for (const kw of (ch.keywords || [])) {
+      const k = norm(kw);
+      if (!k) continue;
+      // ab 6 Zeichen darf ein Wort auch mittendrin stecken („Videobotschaften“ → „botschaft“),
+      // kürzere Wörter müssen für sich stehen, sonst matcht „wir“ auch „Wirrwarr“.
+      const hit = k.length >= 6 ? t.includes(k) : t.includes(' ' + k + ' ');
+      if (hit && k.length > bestLen) { best = ch.id; bestLen = k.length; }
+    }
+  }
+  return best;
+}
+function guessChapter(path) {
+  const { dirs, file } = segments(path);
+  for (let i = dirs.length - 1; i >= 0; i--) { const c = matchChapter(dirs[i]); if (c) return c; }
+  return matchChapter(file);
+}
+
+/* ---------------------------------------------------------------------
+   Medien einlesen
+   ------------------------------------------------------------------- */
+function addFiles(entries) {           // entries: [{file, path}]
+  let added = 0, skipped = 0;
+  for (const { file, path } of entries) {
+    if (/(^|\/)\./.test(path)) continue;                 // versteckte Dateien
+    const kind = kindOf(file.name);
+    if (!kind) { skipped++; continue; }
+    if (MEDIA.has(path)) continue;
+    const saved = S.meta[path] || {};
+    const m = {
+      path, name: file.name, kind, file, url: null,
+      side:      saved.side      || (kind === 'audio' ? 'both' : guessSide(path)),
+      chapterId: saved.chapterId !== undefined ? saved.chapterId : (kind === 'audio' ? null : guessChapter(path)),
+      caption:   saved.caption   || '',
+      tricky:    TRICKY.includes(extOf(file.name)),
+      mtime:     file.lastModified || 0
+    };
+    if (kind === 'video' && m.chapterId === null) m.chapterId = 'botschaft';
+    MEDIA.set(path, m);
+    added++;
+  }
+  return { added, skipped };
+}
+function mediaUrl(m) {
+  if (!m) return '';
+  if (!m.url) m.url = URL.createObjectURL(m.file);
+  return m.url;
+}
+function clearMedia() {
+  MEDIA.forEach(m => { if (m.url) URL.revokeObjectURL(m.url); });
+  MEDIA.clear();
+}
+
+async function scanDirHandle(handle, prefix, out) {
+  for await (const [name, h] of handle.entries()) {
+    if (name.startsWith('.')) continue;
+    if (h.kind === 'file') {
+      try { out.push({ file: await h.getFile(), path: prefix + name }); } catch (e) { /* überspringen */ }
+    } else {
+      await scanDirHandle(h, prefix + name + '/', out);
+    }
+  }
+}
+async function readDropEntries(dt) {
+  const out = [];
+  const walk = async (entry, prefix) => {
+    if (!entry) return;
+    if (entry.isFile) {
+      await new Promise(res => entry.file(f => { out.push({ file: f, path: prefix + f.name }); res(); }, res));
+    } else if (entry.isDirectory) {
+      const rd = entry.createReader();
+      let batch;
+      do {
+        batch = await new Promise(res => rd.readEntries(res, () => res([])));
+        for (const e of batch) await walk(e, prefix + entry.name + '/');
+      } while (batch.length);
+    }
+  };
+  const items = Array.from(dt.items || []);
+  const roots = items.map(i => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null));
+  if (roots.some(Boolean)) {
+    for (const r of roots) { if (r && r.isFile) await walk(r, ''); else if (r) await walk(r, ''); }
+  } else {
+    for (const f of Array.from(dt.files || [])) out.push({ file: f, path: f.name });
+  }
+  return out;
+}
+
+async function ingest(entries, opts) {
+  const res = addFiles(entries);
+  const rebuild = (opts && opts.rebuild) || S.slides.length === 0;
+  if (rebuild) buildSlides();
+  else pruneSlides();
+  saveProject(true);
+  renderAll();
+  probeDurations();
+  flash(res.added + ' Medien geladen' + (res.skipped ? ' · ' + res.skipped + ' ignoriert' : ''));
+}
+
+/* ---------------------------------------------------------------------
+   Ablauf aus den Medien erzeugen
+   ------------------------------------------------------------------- */
+function mediaOfChapter(chId, kinds) {
+  const list = [];
+  MEDIA.forEach(m => {
+    if (m.chapterId === chId && (!kinds || kinds.includes(m.kind))) list.push(m);
+  });
+  list.sort((a, b) => natCmp(a.path, b.path));
+  return list;
+}
+function newSlide(o) {
+  return Object.assign({ id: uid(), chapterId: null, type: 'solo',
+    left: null, right: null, media: null, caption: '', dur: null }, o);
+}
+function buildSlides() {
+  S.slides = [];
+  for (const ch of S.chapters) {
+    const items = mediaOfChapter(ch.id, ['image', 'video']);
+    if (!items.length) continue;
+    const videos = items.filter(m => m.kind === 'video');
+    const photos = items.filter(m => m.kind === 'image');
+
+    if (ch.mode === 'split') {
+      const L = photos.filter(m => m.side === 'bride');
+      const R = photos.filter(m => m.side === 'groom');
+      const rest = photos.filter(m => m.side !== 'bride' && m.side !== 'groom');
+      const n = Math.max(L.length, R.length);
+      for (let i = 0; i < n; i++)
+        S.slides.push(newSlide({ chapterId: ch.id, type: 'split',
+          left: L[i] ? L[i].path : null, right: R[i] ? R[i].path : null }));
+      rest.forEach(m => S.slides.push(newSlide({ chapterId: ch.id, type: 'solo', media: m.path })));
+    } else {
+      photos.forEach(m => S.slides.push(newSlide({ chapterId: ch.id, type: 'solo', media: m.path })));
+    }
+    videos.forEach(m => S.slides.push(newSlide({ chapterId: ch.id, type: 'video', media: m.path })));
+  }
+  // Medien ohne Kapitel bekommen ein Sammelkapitel, damit nichts verloren geht
+  const orphans = [];
+  MEDIA.forEach(m => { if (!m.chapterId && m.kind !== 'audio') orphans.push(m); });
+  if (orphans.length) {
+    ensureChapter('unsortiert', 'Unsortiert', 'Noch keinem Kapitel zugeordnet', 'solo');
+    orphans.sort((a, b) => natCmp(a.path, b.path)).forEach(m => {
+      m.chapterId = 'unsortiert';
+      S.slides.push(newSlide({ chapterId: 'unsortiert',
+        type: m.kind === 'video' ? 'video' : 'solo', media: m.path }));
+    });
+  }
+}
+function ensureChapter(id, title, subtitle, mode) {
+  if (S.chapters.some(c => c.id === id)) return;
+  S.chapters.push({ id, title, subtitle: subtitle || '', mode: mode || 'solo', keywords: [] });
+}
+function pruneSlides() {   // Slides ohne vorhandene Medien entfernen bzw. reparieren
+  S.slides = S.slides.filter(sl => {
+    if (sl.type === 'card') return true;
+    if (sl.type === 'split') {
+      if (!MEDIA.has(sl.left))  sl.left  = null;
+      if (!MEDIA.has(sl.right)) sl.right = null;
+      return !!(sl.left || sl.right);
+    }
+    return MEDIA.has(sl.media);
+  });
+  // neu hinzugekommene Medien anhängen
+  const used = new Set();
+  S.slides.forEach(sl => { [sl.left, sl.right, sl.media].forEach(p => p && used.add(p)); });
+  const fresh = [];
+  MEDIA.forEach(m => { if (m.kind !== 'audio' && !used.has(m.path)) fresh.push(m); });
+  fresh.sort((a, b) => natCmp(a.path, b.path)).forEach(m => {
+    if (!m.chapterId) { ensureChapter('unsortiert', 'Unsortiert', '', 'solo'); m.chapterId = 'unsortiert'; }
+    S.slides.push(newSlide({ chapterId: m.chapterId,
+      type: m.kind === 'video' ? 'video' : 'solo', media: m.path }));
+  });
+}
+function pairChapter(chId) {          // aus Einzelbildern Gegenüberstellungen machen
+  const first = S.slides.findIndex(s => s.chapterId === chId);
+  if (first < 0) return;
+  const insertAt = S.slides.slice(0, first).filter(s => s.chapterId !== chId).length;
+  const mine   = S.slides.filter(s => s.chapterId === chId);
+  const others = S.slides.filter(s => s.chapterId !== chId);
+  const sideOf = sl => (sl.type === 'solo' && MEDIA.get(sl.media)) ? MEDIA.get(sl.media).side : null;
+  const L = mine.filter(sl => sideOf(sl) === 'bride');
+  const R = mine.filter(sl => sideOf(sl) === 'groom');
+  const rest = mine.filter(sl => !L.includes(sl) && !R.includes(sl));
+  const made = [];
+  for (let i = 0; i < Math.max(L.length, R.length); i++)
+    made.push(newSlide({ chapterId: chId, type: 'split',
+      left: L[i] ? L[i].media : null, right: R[i] ? R[i].media : null }));
+  others.splice(insertAt, 0, ...made.concat(rest));
+  S.slides = others;
+  saveProject(true); renderStory();
+}
+function unpairChapter(chId) {
+  const out = [];
+  S.slides.forEach(sl => {
+    if (sl.chapterId === chId && sl.type === 'split') {
+      if (sl.left)  out.push(newSlide({ chapterId: chId, type: 'solo', media: sl.left,  caption: sl.caption }));
+      if (sl.right) out.push(newSlide({ chapterId: chId, type: 'solo', media: sl.right }));
+    } else out.push(sl);
+  });
+  S.slides = out; saveProject(true); renderStory();
+}
+
+/* =====================================================================
+   Oberfläche
+   ===================================================================== */
+let selection = new Set();
+
+const lazyObs = new IntersectionObserver(es => {
+  for (const e of es) {
+    if (!e.isIntersecting) continue;
+    const el = e.target, m = MEDIA.get(el.dataset.path);
+    lazyObs.unobserve(el);
+    if (!m) continue;
+    el.src = mediaUrl(m);
+    if (el.tagName === 'VIDEO') { el.muted = true; el.preload = 'metadata'; }
+    el.addEventListener('loadeddata', () => el.classList.add('ready'), { once: true });
+    el.addEventListener('load',       () => el.classList.add('ready'), { once: true });
+  }
+}, { rootMargin: '400px' });
+
+function thumb(path, tag) {
+  const m = MEDIA.get(path);
+  if (!m) return '<div class="none">✕</div>';
+  const t = tag || (m.kind === 'video' ? 'video' : 'img');
+  return '<' + t + ' data-path="' + esc(path) + '"' + (t === 'video' ? ' muted playsinline' : '') + '></' + t + '>';
+}
+function hydrateThumbs(root) { $$('[data-path]', root).forEach(el => lazyObs.observe(el)); }
+
+function chapterName(id) {
+  const c = S.chapters.find(c => c.id === id);
+  return c ? c.title : '—';
+}
+function chapterOptions(sel, firstLabel, firstValue) {
+  const opts = ['<option value="' + esc(firstValue) + '">' + esc(firstLabel) + '</option>']
+    .concat(S.chapters.map(c => '<option value="' + esc(c.id) + '"' +
+      (c.id === sel ? ' selected' : '') + '>' + esc(c.title) + '</option>'));
+  return opts.join('');
+}
+
+/* ---------------------------- Medien-Ansicht ------------------------- */
+function renderMedia() {
+  const grid = $('#mediaGrid'), tb = $('#mediaToolbar'), empty = $('#mediaEmpty');
+  const all = Array.from(MEDIA.values()).sort((a, b) => natCmp(a.path, b.path));
+  tb.style.display = all.length ? 'flex' : 'none';
+  empty.style.display = all.length ? 'none' : 'block';
+  if (!all.length) { grid.innerHTML = ''; return; }
+
+  const fc = $('#filterChapter').value, fs = $('#filterSide').value, fk = $('#filterKind').value;
+  const list = all.filter(m =>
+    (!fc || (fc === '__none' ? !m.chapterId : m.chapterId === fc)) &&
+    (!fs || m.side === fs) &&
+    (!fk || m.kind === fk));
+
+  const counts = { image: 0, video: 0, audio: 0 };
+  all.forEach(m => counts[m.kind]++);
+  $('#mediaCount').textContent = counts.image + ' Fotos · ' + counts.video + ' Videos' +
+    (counts.audio ? ' · ' + counts.audio + ' Musik' : '');
+
+  grid.innerHTML = list.map(m => {
+    const sideCls = m.side === 'bride' ? 'bride' : m.side === 'groom' ? 'groom' : '';
+    const sideTxt = m.side === 'bride' ? S.settings.bride : m.side === 'groom' ? S.settings.groom : '';
+    return '<div class="tile' + (selection.has(m.path) ? ' sel' : '') + '" data-id="' + esc(m.path) + '">' +
+      (m.kind === 'audio'
+        ? '<div style="display:grid;place-items:center;height:100%;font-size:32px;color:#6d6459">♪</div>'
+        : thumb(m.path)) +
+      (sideTxt ? '<span class="badge ' + sideCls + '">' + esc(sideTxt) + '</span>' : '') +
+      '<span class="kind">' + (m.kind === 'video' ? '▶' : m.kind === 'audio' ? '♪' : '▣') + '</span>' +
+      '<div class="meta"><div class="nm">' + esc(m.name) + '</div>' +
+      '<div class="ch">' + esc(m.chapterId ? chapterName(m.chapterId) : 'ohne Kapitel') + '</div></div>' +
+      (m.tricky ? '<div class="warn">Format ggf. nicht abspielbar</div>' : '') +
+      '</div>';
+  }).join('');
+  hydrateThumbs(grid);
+  updateSelCount();
+}
+function updateSelCount() {
+  const el = $('#selCount');
+  el.style.display = selection.size ? 'inline-flex' : 'none';
+  el.textContent = selection.size + ' ausgewählt';
+}
+
+/* ---------------------------- Ablauf-Ansicht ------------------------- */
+function renderStory() {
+  const wrap = $('#storyList'), empty = $('#storyEmpty');
+  const has = S.slides.length > 0;
+  empty.style.display = has ? 'none' : 'block';
+  if (!has) { wrap.innerHTML = ''; return; }
+
+  const byChapter = new Map();
+  S.chapters.forEach(c => byChapter.set(c.id, []));
+  S.slides.forEach(sl => {
+    if (!byChapter.has(sl.chapterId)) byChapter.set(sl.chapterId, []);
+    byChapter.get(sl.chapterId).push(sl);
+  });
+
+  let i = 0;
+  wrap.innerHTML = S.chapters.map(ch => {
+    const items = byChapter.get(ch.id) || [];
+    i++;
+    const secs = items.reduce((a, sl) => a + slideDur(sl), 0) + (S.settings.cards && items.length ? S.settings.cardDur : 0);
+    return '<div class="chapter" data-ch="' + esc(ch.id) + '">' +
+      '<div class="head">' +
+        '<span class="idx">' + i + '</span>' +
+        '<span class="ttl">' + esc(ch.title) + '</span>' +
+        '<span class="cnt">' + items.length + (items.length === 1 ? ' Bild · ' : ' Bilder · ') + fmtDur(secs) + '</span>' +
+        '<div class="spacer" style="flex:1"></div>' +
+        (ch.mode === 'split'
+          ? '<button class="btn small" data-act="pair">Paare bilden</button>' +
+            '<button class="btn small" data-act="unpair">Einzeln</button>' : '') +
+        '<button class="btn small" data-act="editch">Bearbeiten</button>' +
+        '<button class="btn small" data-act="up">↑</button>' +
+        '<button class="btn small" data-act="down">↓</button>' +
+        '<button class="btn small" data-act="fold">▾</button>' +
+      '</div>' +
+      '<div class="slides" data-ch="' + esc(ch.id) + '">' +
+        (items.length ? items.map(slideCard).join('')
+                      : '<div class="empty" style="padding:12px">Leer — zieh Bilder aus einem anderen Kapitel hierher.</div>') +
+      '</div></div>';
+  }).join('');
+  hydrateThumbs(wrap);
+  wireStoryDnD();
+}
+function slideCard(sl) {
+  let thumbs, label;
+  if (sl.type === 'split') {
+    thumbs = '<div>' + (sl.left ? thumb(sl.left) : '<div class="none">–</div>') + '</div>' +
+             '<div>' + (sl.right ? thumb(sl.right) : '<div class="none">–</div>') + '</div>';
+    label = 'Gegenüberstellung';
+  } else if (sl.type === 'video') {
+    thumbs = '<div>' + thumb(sl.media, 'video') + '</div>';
+    label = '▶ Video';
+  } else {
+    const m = MEDIA.get(sl.media);
+    thumbs = '<div>' + thumb(sl.media) + '</div>';
+    label = m ? (m.side === 'bride' ? S.settings.bride : m.side === 'groom' ? S.settings.groom : 'Foto') : 'fehlt';
+  }
+  return '<div class="slide type-' + sl.type + '" draggable="true" data-id="' + sl.id + '">' +
+    '<div class="thumbs">' + thumbs + '</div>' +
+    '<div class="acts">' +
+      '<button data-act="edit" title="Beschriftung &amp; Dauer">✎</button>' +
+      '<button data-act="del" title="Aus dem Ablauf entfernen">✕</button>' +
+    '</div>' +
+    '<div class="info"><span class="t">' + esc(sl.caption || label) + '</span>' +
+      '<span>' + fmtDur(slideDur(sl)) + '</span></div>' +
+  '</div>';
+}
+function fmtDur(s) {
+  s = Math.round(s);
+  return s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' min' : s + ' s';
+}
+function slideDur(sl) {
+  if (sl.dur) return sl.dur;
+  const st = S.settings;
+  if (sl.type === 'card')  return +st.cardDur;
+  if (sl.type === 'split') return +st.splitDur;
+  if (sl.type === 'video') {
+    const m = MEDIA.get(sl.media);
+    const real = m && m.file && m.duration ? m.duration : null;
+    const cap = +st.videoMax || 0;
+    return real ? (cap ? Math.min(real, cap) : real) : (cap || 20);
+  }
+  return +st.photoDur;
+}
+
+/* Drag & Drop im Storyboard */
+let dragId = null;
+function wireStoryDnD() {
+  $$('#storyList .slide').forEach(el => {
+    el.addEventListener('dragstart', e => {
+      dragId = el.dataset.id; el.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('text/plain', dragId); } catch (_) {}
+    });
+    el.addEventListener('dragend', () => { el.classList.remove('dragging'); dragId = null;
+      $$('.dropbefore').forEach(x => x.classList.remove('dropbefore')); });
+    el.addEventListener('dragover', e => {
+      e.preventDefault();
+      $$('.dropbefore').forEach(x => x.classList.remove('dropbefore'));
+      el.classList.add('dropbefore');
+    });
+    el.addEventListener('dragleave', () => el.classList.remove('dropbefore'));
+    el.addEventListener('drop', e => {
+      e.preventDefault(); e.stopPropagation();
+      el.classList.remove('dropbefore');
+      moveSlide(dragId, el.dataset.id, el.closest('.slides').dataset.ch);
+    });
+  });
+  $$('#storyList .slides').forEach(box => {
+    box.addEventListener('dragover', e => e.preventDefault());
+    box.addEventListener('drop', e => { e.preventDefault(); moveSlide(dragId, null, box.dataset.ch); });
+  });
+}
+function moveSlide(id, beforeId, chapterId) {
+  if (!id) return;
+  const from = S.slides.findIndex(s => s.id === id);
+  if (from < 0) return;
+  const sl = S.slides.splice(from, 1)[0];
+  if (chapterId) sl.chapterId = chapterId;
+  let to = beforeId ? S.slides.findIndex(s => s.id === beforeId) : -1;
+  if (to < 0) {                                   // ans Ende des Zielkapitels
+    let last = -1;
+    S.slides.forEach((s, i) => { if (s.chapterId === sl.chapterId) last = i; });
+    to = last + 1;
+  }
+  S.slides.splice(to, 0, sl);
+  saveProject(true); renderStory();
+}
+
+/* ---------------------------- Einstellungen -------------------------- */
+const SET_BIND = [
+  ['#setBride','bride','s'], ['#setGroom','groom','s'], ['#setDate','dateLine','s'], ['#setOverline','overline','s'],
+  ['#setPhotoDur','photoDur','n'], ['#setSplitDur','splitDur','n'], ['#setCardDur','cardDur','n'],
+  ['#setVideoMax','videoMax','n'], ['#setFade','fade','n'],
+  ['#setKenBurns','kenBurns','n'], ['#setCards','cards','n'], ['#setFit','fit','s'],
+  ['#setMusicVol','musicVol','n'], ['#setVideoAudio','videoAudio','n'], ['#setLoop','loop','n']
+];
+function renderSettings() {
+  SET_BIND.forEach(([sel, key]) => { const el = $(sel); if (el) el.value = S.settings[key]; });
+  $('#brandSub').textContent = S.settings.bride + ' & ' + S.settings.groom;
+}
+function wireSettings() {
+  SET_BIND.forEach(([sel, key, type]) => {
+    const el = $(sel); if (!el) return;
+    el.addEventListener('input', () => {
+      S.settings[key] = type === 'n' ? (parseFloat(el.value) || 0) : el.value;
+      $('#brandSub').textContent = S.settings.bride + ' & ' + S.settings.groom;
+      saveProject(true);
+      if (['photoDur','splitDur','cardDur','videoMax','cards'].includes(key)) renderStory();
+      if (['bride','groom'].includes(key)) renderMedia();
+    });
+  });
+}
+
+/* ---------------------------- Modal ---------------------------------- */
+function modal(html, onMount) {
+  const box = $('#modalBox');
+  box.innerHTML = html;
+  $('#modal').classList.add('on');
+  if (onMount) onMount(box);
+}
+function closeModal() { $('#modal').classList.remove('on'); $('#modalBox').innerHTML = ''; }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+
+function editSlide(id) {
+  const sl = S.slides.find(s => s.id === id); if (!sl) return;
+  modal(
+    '<h3>Bild bearbeiten</h3>' +
+    '<div class="grid-fields">' +
+      '<label class="field">Beschriftung (wird eingeblendet)<input id="mCap" value="' + esc(sl.caption) + '"></label>' +
+      '<label class="field">Dauer in Sekunden (leer = Standard)<input id="mDur" type="number" min="0.5" step="0.5" value="' + (sl.dur || '') + '"></label>' +
+      '<label class="field">Kapitel<select id="mCh">' + chapterOptions(sl.chapterId, '—', '') + '</select></label>' +
+    '</div>' +
+    (sl.type === 'split'
+      ? '<p class="hint" style="margin-top:12px">Links: ' + esc(sl.left ? MEDIA.get(sl.left) && MEDIA.get(sl.left).name : '—') +
+        '<br>Rechts: ' + esc(sl.right ? MEDIA.get(sl.right) && MEDIA.get(sl.right).name : '—') +
+        '<br><button class="btn small" id="mSwap" style="margin-top:8px">Seiten tauschen</button></p>' : '') +
+    '<div class="row" style="margin-top:18px"><div class="spacer"></div>' +
+      '<button class="btn" id="mCancel">Abbrechen</button>' +
+      '<button class="btn primary" id="mOk">Übernehmen</button></div>',
+    box => {
+      const swap = $('#mSwap', box);
+      if (swap) swap.onclick = () => { const t = sl.left; sl.left = sl.right; sl.right = t;
+        saveProject(true); renderStory(); closeModal(); };
+      $('#mCancel', box).onclick = closeModal;
+      $('#mOk', box).onclick = () => {
+        sl.caption = $('#mCap', box).value.trim();
+        const d = parseFloat($('#mDur', box).value);
+        sl.dur = d > 0 ? d : null;
+        const ch = $('#mCh', box).value;
+        if (ch) sl.chapterId = ch;
+        saveProject(true); renderStory(); closeModal();
+      };
+    });
+}
+function editChapter(chId) {
+  const ch = S.chapters.find(c => c.id === chId); if (!ch) return;
+  modal(
+    '<h3>Kapitel bearbeiten</h3>' +
+    '<div class="grid-fields">' +
+      '<label class="field">Titel<input id="cT" value="' + esc(ch.title) + '"></label>' +
+      '<label class="field">Untertitel<input id="cS" value="' + esc(ch.subtitle || '') + '"></label>' +
+      '<label class="field">Darstellung<select id="cM">' +
+        '<option value="split"' + (ch.mode === 'split' ? ' selected' : '') + '>Gegenüberstellung (Braut | Bräutigam)</option>' +
+        '<option value="solo"'  + (ch.mode === 'solo'  ? ' selected' : '') + '>Einzelbilder</option></select></label>' +
+      '<label class="field">Schlüsselwörter für Auto-Zuordnung<input id="cK" value="' + esc((ch.keywords || []).join(', ')) + '"></label>' +
+    '</div>' +
+    '<div class="row" style="margin-top:18px">' +
+      '<button class="btn danger" id="cDel">Kapitel löschen</button><div class="spacer"></div>' +
+      '<button class="btn" id="cCancel">Abbrechen</button>' +
+      '<button class="btn primary" id="cOk">Übernehmen</button></div>',
+    box => {
+      $('#cCancel', box).onclick = closeModal;
+      $('#cDel', box).onclick = () => {
+        if (!confirm('Kapitel „' + ch.title + '“ löschen? Die Bilder wandern nach „Unsortiert“.')) return;
+        ensureChapter('unsortiert', 'Unsortiert', '', 'solo');
+        S.slides.forEach(s => { if (s.chapterId === chId) s.chapterId = 'unsortiert'; });
+        MEDIA.forEach(m => { if (m.chapterId === chId) m.chapterId = 'unsortiert'; });
+        S.chapters = S.chapters.filter(c => c.id !== chId);
+        saveProject(true); renderAll(); closeModal();
+      };
+      $('#cOk', box).onclick = () => {
+        ch.title = $('#cT', box).value.trim() || ch.title;
+        ch.subtitle = $('#cS', box).value.trim();
+        ch.mode = $('#cM', box).value;
+        ch.keywords = $('#cK', box).value.split(',').map(s => s.trim()).filter(Boolean);
+        saveProject(true); renderAll(); closeModal();
+      };
+    });
+}
+
+/* ---------------------------- Gesamt-Render -------------------------- */
+function renderRelinkHint() {
+  const dz = $('#dropzone');
+  let el = $('#relinkHint');
+  const need = S.slides.length > 0 && MEDIA.size === 0;
+  if (need && !el) {
+    el = document.createElement('div');
+    el.id = 'relinkHint';
+    el.style.cssText = 'margin-top:16px;padding:11px 14px;border-radius:10px;font-size:12.5px;' +
+      'background:#241f16;border:1px solid #4a3d25;color:#e8d7b4';
+    dz.appendChild(el);
+  }
+  if (el) {
+    el.style.display = need ? 'block' : 'none';
+    if (need) el.textContent = 'Ein Ablauf mit ' + S.slides.length + ' Bildern ist gespeichert, ' +
+      'die Dateien selbst aber nicht (die bleiben auf deiner Festplatte). ' +
+      'Wähle denselben Ordner erneut aus — Reihenfolge, Kapitel und Beschriftungen sind dann sofort wieder da.';
+  }
+}
+
+function renderAll() {
+  $('#filterChapter').innerHTML =
+    '<option value="">Alle Kapitel</option><option value="__none">Ohne Kapitel</option>' +
+    S.chapters.map(c => '<option value="' + esc(c.id) + '">' + esc(c.title) + '</option>').join('');
+  $('#assignChapter').innerHTML = '<option value="">Kapitel zuweisen…</option>' +
+    S.chapters.map(c => '<option value="' + esc(c.id) + '">' + esc(c.title) + '</option>').join('');
+  renderMedia(); renderStory(); renderSettings(); renderRelinkHint();
+}
+
+/* ---------------------------- Events --------------------------------- */
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-view]'); if (!b) return;
+  $$('#tabs button').forEach(x => x.classList.toggle('active', x === b));
+  $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + b.dataset.view));
+});
+
+/* Dateien laden */
+const dz = $('#dropzone');
+['dragenter','dragover'].forEach(t => dz.addEventListener(t, e => {
+  e.preventDefault(); dz.classList.add('hot'); }));
+['dragleave','drop'].forEach(t => dz.addEventListener(t, e => {
+  e.preventDefault(); dz.classList.remove('hot'); }));
+dz.addEventListener('drop', async e => {
+  flash('Lese Dateien …');
+  const entries = await readDropEntries(e.dataTransfer);
+  await ingest(entries);
+});
+$('#btnPickFiles').onclick = () => $('#fileInput').click();
+$('#fileInput').onchange = e => {
+  ingest(Array.from(e.target.files).map(f => ({ file: f, path: f.name })));
+  e.target.value = '';
+};
+$('#btnPickDir').onclick = async () => {
+  if (window.showDirectoryPicker) {
+    try {
+      const h = await window.showDirectoryPicker({ id: 'wedding-media', mode: 'read' });
+      dirHandle = h; idbSet('dir', h);
+      await loadFromHandle(h);
+    } catch (err) { if (err && err.name !== 'AbortError') flash('Ordner konnte nicht gelesen werden'); }
+  } else {
+    $('#dirInput').click();
+  }
+};
+$('#dirInput').onchange = e => {
+  const entries = Array.from(e.target.files).map(f => {
+    const rel = f.webkitRelativePath || f.name;
+    const parts = rel.split('/');
+    return { file: f, path: parts.length > 1 ? parts.slice(1).join('/') : rel };  // Wurzelordner weg
+  });
+  ingest(entries); e.target.value = '';
+};
+$('#btnRelink').onclick = async () => {
+  if (!dirHandle) return;
+  try {
+    const p = await dirHandle.requestPermission({ mode: 'read' });
+    if (p !== 'granted') { flash('Zugriff verweigert'); return; }
+    await loadFromHandle(dirHandle);
+  } catch (e) { flash('Ordner nicht mehr erreichbar — bitte neu auswählen'); }
+};
+async function loadFromHandle(h) {
+  flash('Lese Ordner …');
+  const out = [];
+  await scanDirHandle(h, '', out);
+  clearMedia();
+  await ingest(out, { rebuild: S.slides.length === 0 });
+  $('#btnRelink').style.display = 'none';
+}
+
+/* Medien-Auswahl */
+$('#mediaGrid').addEventListener('click', e => {
+  const tile = e.target.closest('.tile'); if (!tile) return;
+  const id = tile.dataset.id;
+  if (selection.has(id)) selection.delete(id); else selection.add(id);
+  tile.classList.toggle('sel', selection.has(id));
+  updateSelCount();
+});
+$('#btnSelAll').onclick = () => { $$('#mediaGrid .tile').forEach(t => selection.add(t.dataset.id)); renderMedia(); };
+$('#btnSelNone').onclick = () => { selection.clear(); renderMedia(); };
+['#filterChapter','#filterSide','#filterKind'].forEach(s => $(s).onchange = renderMedia);
+$('#assignSide').onchange = e => {
+  const v = e.target.value; if (!v || !selection.size) { e.target.value = ''; return; }
+  selection.forEach(p => { const m = MEDIA.get(p); if (m) m.side = v; });
+  e.target.value = ''; saveProject(true); renderMedia();
+  flash('Seite zugewiesen — danach ggf. „Ablauf neu aufbauen“');
+};
+$('#assignChapter').onchange = e => {
+  const v = e.target.value; if (!v || !selection.size) { e.target.value = ''; return; }
+  selection.forEach(p => {
+    const m = MEDIA.get(p); if (!m) return;
+    m.chapterId = v;
+    S.slides.forEach(sl => { if (sl.media === p || sl.left === p || sl.right === p) sl.chapterId = v; });
+  });
+  e.target.value = ''; saveProject(true); renderAll();
+};
+$('#btnRemoveSel').onclick = () => {
+  if (!selection.size) return;
+  selection.forEach(p => {
+    const m = MEDIA.get(p); if (m && m.url) URL.revokeObjectURL(m.url);
+    MEDIA.delete(p); delete S.meta[p];
+  });
+  selection.clear(); pruneSlides(); saveProject(true); renderAll();
+};
+const rebuild = () => {
+  if (S.slides.length && !confirm('Der komplette Ablauf wird neu erzeugt. Eigene Reihenfolge und Beschriftungen gehen verloren. Fortfahren?')) return;
+  buildSlides(); saveProject(true); renderAll(); flash('Ablauf neu aufgebaut');
+};
+$('#btnRebuild').onclick = rebuild;
+$('#btnRebuild2').onclick = rebuild;
+
+/* Storyboard-Aktionen */
+$('#storyList').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-act]'); if (!btn) return;
+  const act = btn.dataset.act;
+  const slideEl = btn.closest('.slide');
+  const chEl = btn.closest('.chapter');
+  if (slideEl) {
+    const id = slideEl.dataset.id;
+    if (act === 'edit') editSlide(id);
+    if (act === 'del') { S.slides = S.slides.filter(s => s.id !== id); saveProject(true); renderStory(); }
+    return;
+  }
+  const chId = chEl.dataset.ch;
+  if (act === 'fold') chEl.classList.toggle('collapsed');
+  if (act === 'editch') editChapter(chId);
+  if (act === 'pair') pairChapter(chId);
+  if (act === 'unpair') unpairChapter(chId);
+  if (act === 'up' || act === 'down') {
+    const i = S.chapters.findIndex(c => c.id === chId);
+    const j = act === 'up' ? i - 1 : i + 1;
+    if (j < 0 || j >= S.chapters.length) return;
+    const t = S.chapters[i]; S.chapters[i] = S.chapters[j]; S.chapters[j] = t;
+    saveProject(true); renderStory();
+  }
+});
+$('#btnAddChapter').onclick = () => {
+  const name = prompt('Name des neuen Kapitels:');
+  if (!name) return;
+  S.chapters.push({ id: 'c' + uid(), title: name.trim(), subtitle: '', mode: 'solo', keywords: [] });
+  saveProject(true); renderAll();
+};
+$('#btnCollapseAll').onclick = () => {
+  const any = $$('#storyList .chapter:not(.collapsed)').length > 0;
+  $$('#storyList .chapter').forEach(c => c.classList.toggle('collapsed', any));
+};
+
+/* Projekt */
+$('#btnSave').onclick = () => saveProject();
+$('#btnExport').onclick = () => {
+  syncMetaFromMedia();
+  const blob = new Blob([JSON.stringify({ v: 1, settings: S.settings, chapters: S.chapters, slides: S.slides, meta: S.meta }, null, 2)],
+    { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'hochzeits-diashow.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+};
+$('#btnImport').onclick = () => $('#projInput').click();
+$('#projInput').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      applyProject(JSON.parse(r.result));
+      MEDIA.forEach(m => {
+        const meta = S.meta[m.path];
+        if (meta) { m.side = meta.side; m.chapterId = meta.chapterId; m.caption = meta.caption || ''; }
+      });
+      pruneSlides(); saveProject(true); renderAll(); flash('Projekt geladen');
+    } catch (err) { flash('Datei konnte nicht gelesen werden'); }
+  };
+  r.readAsText(f); e.target.value = '';
+};
+$('#btnReset').onclick = () => {
+  if (!confirm('Wirklich alles zurücksetzen? Ablauf, Kapitel und Einstellungen werden gelöscht.')) return;
+  localStorage.removeItem(LS_KEY);
+  clearMedia();
+  S = { settings: DEFAULT_SETTINGS(), chapters: DEFAULT_CHAPTERS(), slides: [], meta: {} };
+  selection.clear(); renderAll(); flash('Zurückgesetzt');
+};
+
+/* =====================================================================
+   Präsentation
+   ===================================================================== */
+const P = {
+  on: false, tl: [], i: 0, paused: false, elapsed: 0, last: 0, raf: 0,
+  cur: null, curVideo: null, muted: false
+};
+const stage = $('#stage'), playerEl = $('#player'), uiEl = $('#ui');
+const music = new Audio();
+music.loop = false;
+let musicList = [], musicIdx = 0;
+
+function slideHasMedia(sl) {
+  if (sl.type === 'card') return true;
+  if (sl.type === 'split') return MEDIA.has(sl.left) || MEDIA.has(sl.right);
+  return MEDIA.has(sl.media);
+}
+function buildTimeline() {
+  const tl = [{ type: 'card', kind: 'intro', chapter: '' }];
+  for (const ch of S.chapters) {
+    const items = S.slides.filter(s => s.chapterId === ch.id && slideHasMedia(s));
+    if (!items.length) continue;
+    if (+S.settings.cards)
+      tl.push({ type: 'card', kind: 'chapter', title: ch.title, sub: ch.subtitle, chapter: ch.title });
+    items.forEach(s => tl.push(Object.assign({}, s, { chapter: ch.title })));
+  }
+  if (!+S.settings.loop) tl.push({ type: 'card', kind: 'outro', chapter: '' });
+  return tl;
+}
+
+function imgBlock(path, kb) {
+  const m = MEDIA.get(path);
+  if (!m) return '<div class="frame"></div>';
+  const url = mediaUrl(m);
+  const fit = S.settings.fit;
+  const kbs = 1.06 + Math.random() * 0.1;
+  const kbx = (Math.random() * 4 - 2).toFixed(2) + '%';
+  const kby = (Math.random() * 4 - 2).toFixed(2) + '%';
+  const style = 'style="--kbs:' + kbs.toFixed(3) + ';--kbx:' + kbx + ';--kby:' + kby + '"';
+  return (fit === 'contain' ? '<div class="blurbg" style="background-image:url(&quot;' + url + '&quot;)"></div>' : '') +
+    '<div class="frame ' + (kb ? 'kb' : '') + '" ' + style + '>' +
+      '<img src="' + url + '" alt="" style="object-fit:' + fit + '">' +
+    '</div>';
+}
+function buildSlideEl(entry) {
+  const el = document.createElement('div');
+  el.className = 'pslide';
+  el.style.setProperty('--fade', (+S.settings.fade || 0) + 'ms');
+  const kb = !!+S.settings.kenBurns;
+  el.style.setProperty('--kb', Math.max(4, slideDurOf(entry) + 1.5) + 's');
+
+  if (entry.type === 'card') {
+    el.classList.add('card');
+    const st = S.settings;
+    let over = '', h1 = '', sub = '';
+    if (entry.kind === 'intro') {
+      over = st.overline || ''; h1 = esc(st.bride) + '<br>&amp;<br>' + esc(st.groom); sub = st.dateLine || '';
+    } else if (entry.kind === 'outro') {
+      over = ''; h1 = 'Danke'; sub = 'für alles, was noch kommt';
+    } else {
+      over = ''; h1 = entry.title || ''; sub = entry.sub || '';
+    }
+    el.innerHTML = '<div class="inner">' +
+      (over ? '<div class="over">' + esc(over) + '</div>' : '') +
+      '<h1>' + (entry.kind === 'intro' ? h1 : esc(h1)) + '</h1>' +
+      '<div class="rule"></div>' +
+      (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + '</div>';
+    return el;
+  }
+
+  if (entry.type === 'split') {
+    el.classList.add('enter-l');
+    const st = S.settings;
+    el.innerHTML =
+      '<div class="half l">' + imgBlock(entry.left, kb) + '</div>' +
+      '<div class="half r">' + imgBlock(entry.right, kb) + '</div>' +
+      '<div class="divider"></div><div class="vign"></div>' +
+      (entry.left  ? '<div class="nametag l">' + esc(st.bride) + '</div>' : '') +
+      (entry.right ? '<div class="nametag r">' + esc(st.groom) + '</div>' : '') +
+      (entry.caption ? '<div class="caption">' + esc(entry.caption) + '</div>' : '');
+    return el;
+  }
+
+  if (entry.type === 'video') {
+    const m = MEDIA.get(entry.media);
+    el.innerHTML = '<div class="solo"><div class="frame">' +
+      '<video src="' + mediaUrl(m) + '" playsinline preload="auto" style="object-fit:contain"></video>' +
+      '</div></div><div class="vign"></div>' +
+      (entry.caption ? '<div class="caption">' + esc(entry.caption) + '</div>' : '');
+    return el;
+  }
+
+  const m = MEDIA.get(entry.media);
+  const side = m ? m.side : 'both';
+  el.innerHTML = '<div class="solo">' + imgBlock(entry.media, kb) + '</div><div class="vign"></div>' +
+    (entry.caption ? '<div class="caption">' + esc(entry.caption) + '</div>' : '');
+  return el;
+}
+function slideDurOf(entry) {
+  if (entry.type === 'card') return +S.settings.cardDur || 4;
+  return slideDur(entry);
+}
+
+function startPlayer(from) {
+  P.tl = buildTimeline();
+  if (P.tl.length <= 2) { flash('Es sind noch keine Bilder im Ablauf.'); return; }
+  P.on = true; P.i = from || 0; P.paused = false;
+  playerEl.classList.add('on');
+  document.body.style.overflow = 'hidden';
+  setupMusic();
+  show(P.i, true);
+  P.last = performance.now();
+  cancelAnimationFrame(P.raf);
+  P.raf = requestAnimationFrame(tick);
+  showUI();
+  requestFullscreen();
+}
+function exitPlayer() {
+  P.on = false;
+  cancelAnimationFrame(P.raf);
+  stage.innerHTML = '';
+  playerEl.classList.remove('on');
+  document.body.style.overflow = '';
+  fadeMusic(0, 400, () => music.pause());
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+function show(i, immediate) {
+  const entry = P.tl[i];
+  if (!entry) return;
+  P.i = i; P.elapsed = 0;
+  const old = P.cur;
+  const el = buildSlideEl(entry);
+  stage.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('in'));
+  if (old) {
+    old.classList.remove('in');
+    setTimeout(() => old.remove(), (+S.settings.fade || 0) + 60);
+  }
+  P.cur = el;
+
+  const vid = el.querySelector('video');
+  P.curVideo = vid || null;
+  if (vid) {
+    vid.muted = !+S.settings.videoAudio || P.muted;
+    vid.volume = 1;
+    duckMusic(true);
+    const go = () => { const p = vid.play(); if (p && p.catch) p.catch(() => { vid.muted = true; vid.play().catch(() => {}); }); };
+    if (vid.readyState >= 2) go(); else vid.addEventListener('loadeddata', go, { once: true });
+    vid.addEventListener('ended', () => { if (P.on && P.curVideo === vid) next(); }, { once: true });
+  } else {
+    duckMusic(false);
+  }
+
+  $('#pChapter').textContent = entry.chapter || '';
+  $('#pPos').textContent = (i + 1) + ' / ' + P.tl.length;
+  const cm = $('#chapmark');
+  cm.textContent = entry.chapter || '';
+  cm.classList.toggle('show', !!entry.chapter && uiEl.classList.contains('show'));
+  preload(i + 1); preload(i + 2);
+}
+function preload(i) {
+  const e = P.tl[i]; if (!e || e.type === 'card') return;
+  [e.media, e.left, e.right].forEach(p => {
+    const m = p && MEDIA.get(p);
+    if (m && m.kind === 'image') { const im = new Image(); im.src = mediaUrl(m); }
+  });
+}
+function tick(now) {
+  if (!P.on) return;
+  const dt = (now - P.last) / 1000; P.last = now;
+  const entry = P.tl[P.i];
+  let frac = 0;
+  if (entry) {
+    if (P.curVideo && P.curVideo.duration) {
+      const cap = +S.settings.videoMax || 0;
+      const total = cap ? Math.min(P.curVideo.duration, cap) : P.curVideo.duration;
+      frac = clamp(P.curVideo.currentTime / total, 0, 1);
+      if (!P.paused && cap && P.curVideo.currentTime >= cap) { next(); }
+    } else {
+      if (!P.paused) P.elapsed += dt;
+      const total = slideDurOf(entry);
+      frac = clamp(P.elapsed / total, 0, 1);
+      if (P.elapsed >= total) next();
+    }
+  }
+  $('#progress > i').style.width = (frac * 100).toFixed(2) + '%';
+  P.raf = requestAnimationFrame(tick);
+}
+function next() {
+  if (P.i + 1 < P.tl.length) show(P.i + 1);
+  else if (+S.settings.loop) show(0);
+  else { P.paused = true; }
+}
+function prev() { if (P.i > 0) show(P.i - 1); }
+function jumpChapter(dir) {
+  const cur = P.tl[P.i] ? P.tl[P.i].chapter : '';
+  if (dir > 0) {
+    for (let i = P.i + 1; i < P.tl.length; i++)
+      if (P.tl[i].chapter && P.tl[i].chapter !== cur) { show(i); return; }
+    show(P.tl.length - 1);
+  } else {
+    let firstOfCur = P.i;
+    for (let i = P.i; i >= 0; i--) { if (P.tl[i].chapter === cur) firstOfCur = i; else break; }
+    if (firstOfCur < P.i) { show(firstOfCur); return; }
+    for (let i = firstOfCur - 1; i >= 0; i--) {
+      const c = P.tl[i].chapter;
+      if (c !== cur) { let j = i; while (j > 0 && P.tl[j - 1].chapter === c) j--; show(j); return; }
+    }
+    show(0);
+  }
+}
+function togglePause() {
+  P.paused = !P.paused;
+  $('#pPlay').textContent = P.paused ? '▶' : '❚❚';
+  if (P.curVideo) { P.paused ? P.curVideo.pause() : P.curVideo.play().catch(() => {}); }
+  if (P.paused) music.pause(); else music.play().catch(() => {});
+  toast(P.paused ? 'Pause' : 'Weiter');
+}
+
+/* Musik */
+function setupMusic() {
+  musicList = [];
+  MEDIA.forEach(m => { if (m.kind === 'audio') musicList.push(m); });
+  musicList.sort((a, b) => natCmp(a.path, b.path));
+  if (!musicList.length) { $('#pMute').style.display = 'none'; return; }
+  $('#pMute').style.display = '';
+  musicIdx = 0;
+  music.onended = () => { musicIdx = (musicIdx + 1) % musicList.length; playMusic(); };
+  playMusic();
+}
+function playMusic() {
+  const m = musicList[musicIdx]; if (!m) return;
+  music.src = mediaUrl(m);
+  music.volume = 0;
+  music.play().then(() => fadeMusic(targetVol(), 2500)).catch(() => {});
+}
+const targetVol = () => P.muted ? 0 : clamp((+S.settings.musicVol || 0) / 100, 0, 1);
+let duckState = false;
+function duckMusic(on) {
+  if (duckState === on) return;
+  duckState = on;
+  fadeMusic(on ? targetVol() * 0.12 : targetVol(), 700);
+}
+let fadeTimer = 0;
+function fadeMusic(to, ms, done) {
+  clearInterval(fadeTimer);
+  const from = music.volume, steps = Math.max(1, Math.round(ms / 40));
+  let n = 0;
+  fadeTimer = setInterval(() => {
+    n++;
+    music.volume = clamp(from + (to - from) * (n / steps), 0, 1);
+    if (n >= steps) { clearInterval(fadeTimer); if (done) done(); }
+  }, 40);
+}
+
+/* Bedienung */
+let uiTimer = 0;
+function showUI() {
+  uiEl.classList.add('show');
+  playerEl.classList.remove('hidecursor');
+  $('#chapmark').classList.toggle('show', !!$('#chapmark').textContent);
+  clearTimeout(uiTimer);
+  uiTimer = setTimeout(() => {
+    uiEl.classList.remove('show');
+    $('#chapmark').classList.remove('show');
+    if (P.on) playerEl.classList.add('hidecursor');
+  }, 2800);
+}
+playerEl.addEventListener('mousemove', showUI);
+playerEl.addEventListener('click', e => { if (e.target === stage || e.target.closest('.pslide')) showUI(); });
+$('#pPrev').onclick = prev;
+$('#pNext').onclick = next;
+$('#pPlay').onclick = togglePause;
+$('#pExit').onclick = exitPlayer;
+$('#pFull').onclick = requestFullscreen;
+$('#pMute').onclick = () => {
+  P.muted = !P.muted;
+  $('#pMute').textContent = P.muted ? '♪ aus' : '♪ an';
+  fadeMusic(targetVol(), 400);
+};
+function requestFullscreen() {
+  if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+  const r = playerEl.requestFullscreen || playerEl.webkitRequestFullscreen;
+  if (r) r.call(playerEl).catch(() => {});
+}
+let toastTimer = 0;
+function toast(t) {
+  const el = $('#toast'); el.textContent = t; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 900);
+}
+document.addEventListener('keydown', e => {
+  if (!P.on) {
+    if (e.key === 'Escape') closeModal();
+    return;
+  }
+  const k = e.key;
+  if (k === ' ' || k === 'Spacebar') { e.preventDefault(); togglePause(); }
+  else if (k === 'ArrowRight' || k === 'PageDown') { e.preventDefault(); next(); }
+  else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); prev(); }
+  else if (k === 'ArrowDown') { e.preventDefault(); jumpChapter(1); }
+  else if (k === 'ArrowUp') { e.preventDefault(); jumpChapter(-1); }
+  else if (k === 'f' || k === 'F') requestFullscreen();
+  else if (k === 'm' || k === 'M') $('#pMute').click();
+  else if (k === 'Escape') exitPlayer();
+});
+$('#btnPlay').onclick = () => startPlayer(0);
+
+/* Hinweis-Toast außerhalb des Players */
+let flashEl = null, flashTimer = 0;
+function flash(msg) {
+  if (P.on) { toast(msg); return; }
+  if (!flashEl) {
+    flashEl = document.createElement('div');
+    flashEl.style.cssText = 'position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:200;' +
+      'background:#221f1b;border:1px solid #3d372f;border-radius:10px;padding:10px 18px;font-size:13px;' +
+      'box-shadow:0 12px 34px rgba(0,0,0,.5);opacity:0;transition:opacity .25s';
+    document.body.appendChild(flashEl);
+  }
+  flashEl.textContent = msg;
+  flashEl.style.opacity = '1';
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { flashEl.style.opacity = '0'; }, 2600);
+}
+
+/* Videolängen im Hintergrund ermitteln, damit der Ablauf realistisch rechnet */
+async function probeDurations() {
+  const vids = [];
+  MEDIA.forEach(m => { if (m.kind === 'video' && !m.duration) vids.push(m); });
+  for (const m of vids) {
+    await new Promise(res => {
+      const v = document.createElement('video');
+      v.preload = 'metadata'; v.muted = true;
+      const done = () => { v.src = ''; res(); };
+      v.onloadedmetadata = () => { m.duration = v.duration || 0; done(); };
+      v.onerror = () => { m.tricky = true; done(); };
+      v.src = mediaUrl(m);
+      setTimeout(done, 6000);
+    });
+  }
+  if (vids.length) renderStory();
+}
+
+/* ---------------------------- Start ---------------------------------- */
+(async function init() {
+  loadProject();
+  wireSettings();
+  renderAll();
+  if (window.showDirectoryPicker) {
+    const h = await idbGet('dir');
+    if (h) {
+      dirHandle = h;
+      try {
+        const p = await h.queryPermission({ mode: 'read' });
+        if (p === 'granted') await loadFromHandle(h);
+        else $('#btnRelink').style.display = '';
+      } catch (e) { $('#btnRelink').style.display = ''; }
+    }
+  }
+})();
+</script>
+</body>
+</html>

@@ -55,3 +55,9 @@ Du kannst das Cockpit auch über eine URL erreichbar machen:
 Repository-Einstellungen → **Pages** → „Deploy from a branch“ → Branch wählen.
 Danach ist es unter `https://<benutzername>.github.io/<repo>/` erreichbar —
 die Daten bleiben trotzdem lokal in deinem Browser.
+
+## Weitere Werkzeuge in diesem Repository
+
+- [`diashow/`](diashow/) — **Hochzeits-Diashow**: chronologische Foto- und Video-Präsentation
+  mit Gegenüberstellung von Braut und Bräutigam. Ebenfalls eine einzelne HTML-Datei, die
+  Bilder bleiben lokal.
